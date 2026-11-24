@@ -15,6 +15,7 @@ import {
 } from "./stock-writes.ts";
 import { fetchNseSector, parseNseQuoteRows, parseNseSnapshotDate, summarizeNseFallback } from "./nse-fallback.ts";
 import {
+  applyPriorCloseFallback,
   EAST_AFRICAN_EXCHANGE_META,
   EAST_AFRICAN_EXCHANGES,
   fetchMansaExchangeStocks,
@@ -1219,6 +1220,49 @@ Deno.serve(async (req) => {
         dryRun,
         nowMs: Date.now(),
       });
+
+      // Derive day_change / day_change_percent from prior trading session close when
+      // Mansa omits change/change_pct (e.g. Uganda USE endpoint returns nulls).
+      const rowsMissingProviderChange = stockRows.filter((row) => {
+        const sym = (row.symbol || "").toUpperCase();
+        const mq = stockData.mansaQuotes.get(sym);
+        return Boolean(mq && mq.source !== "cache" && mq.hasProviderChange === false);
+      });
+      if (rowsMissingProviderChange.length > 0) {
+        const missingIds = rowsMissingProviderChange.map((r) => r.id);
+        const lookbackDate = new Date(Date.now() - 21 * 86_400_000).toISOString().split("T")[0];
+        const { data: recentHistRows } = await supabase
+          .from("stock_price_history")
+          .select("stock_id, snapshot_date, price")
+          .in("stock_id", missingIds)
+          .gte("snapshot_date", lookbackDate)
+          .order("snapshot_date", { ascending: false })
+          .limit(1000);
+
+        const histByStockId = new Map<string, Array<{ snapshot_date: string; price: number }>>();
+        for (const hr of recentHistRows || []) {
+          const list = histByStockId.get(hr.stock_id) ?? [];
+          list.push({ snapshot_date: String(hr.snapshot_date), price: Number(hr.price) });
+          histByStockId.set(hr.stock_id, list);
+        }
+
+        const fallbackDate = observedAt.split("T")[0];
+        for (const row of rowsMissingProviderChange) {
+          const sym = (row.symbol || "").toUpperCase();
+          const mq = stockData.mansaQuotes.get(sym);
+          if (!mq) continue;
+          const quoteDate = mq.asOfDate || fallbackDate;
+          const priorEntry = (histByStockId.get(row.id) || []).find(
+            (pt) => pt.snapshot_date < quoteDate && Number.isFinite(pt.price) && pt.price > 0,
+          );
+          if (priorEntry) {
+            const enriched = applyPriorCloseFallback(mq, priorEntry.price);
+            stockData.quotes.set(sym, enriched);
+            stockData.mansaQuotes.set(sym, enriched);
+          }
+        }
+      }
+
       const fallbackCount = Array.from(stockData.quotes.values()).filter((quote) => quote.source === "cache").length;
       const freshCount = stockData.quotes.size - fallbackCount;
 

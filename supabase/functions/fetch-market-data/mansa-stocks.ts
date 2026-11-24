@@ -68,7 +68,31 @@ export type MansaStockQuote = StockQuote & {
   yearLow: number | null;
   dayHigh: number | null;
   dayLow: number | null;
+  hasProviderChange?: boolean;
 };
+
+/**
+ * Derives day_change and day_change_percent from the previous trading session's
+ * close when Mansa omits change/change_pct (e.g. Uganda USE endpoint returns nulls).
+ */
+export function applyPriorCloseFallback<T extends StockQuote & { hasProviderChange?: boolean }>(
+  quote: T,
+  priorClosePrice: number | null | undefined,
+): T {
+  if (quote.hasProviderChange !== false) return quote;
+  if (typeof priorClosePrice !== "number" || !Number.isFinite(priorClosePrice) || priorClosePrice <= 0) {
+    return quote;
+  }
+  const previousPrice = Number(priorClosePrice.toFixed(2));
+  const dayChange = Number((quote.price - previousPrice).toFixed(2));
+  const dayChangePct = Number(((dayChange / previousPrice) * 100).toFixed(2));
+  return {
+    ...quote,
+    previousPrice,
+    dayChange,
+    dayChangePct,
+  };
+}
 
 export function isFixedIncomeInstrument(ticker: string, name?: string | null): boolean {
   const cleanTicker = (ticker || "").trim();
@@ -259,6 +283,7 @@ export function parseMansaExchangeStocksResponse(
   const metaConfig = EAST_AFRICAN_EXCHANGE_META[exchange];
   const envelope = record(payload);
   const dataBlock = record(envelope?.data);
+  const metaBlock = record(envelope?.meta);
 
   let rawRows: unknown[] | null = null;
   if (Array.isArray(payload)) {
@@ -276,6 +301,7 @@ export function parseMansaExchangeStocksResponse(
   }
 
   const envelopeTimestamp =
+    providerTimestamp(metaBlock?.updated_at) ||
     providerTimestamp(envelope?.updated_at) ||
     providerTimestamp(envelope?.timestamp) ||
     providerTimestamp(dataBlock?.updated_at) ||
@@ -327,27 +353,54 @@ export function parseMansaExchangeStocksResponse(
       continue;
     }
 
-    // Regional exchanges often have 0% change or null change_pct on quiet sessions
-    const rawPct = numeric(row.change_pct ?? row.change_percent ?? row.change, true);
-    const pct = rawPct !== null && rawPct > -100 ? rawPct : 0;
-
+    // Regional exchanges may omit change/change_pct (USE) or provide absolute change in `row.change` (DSE/RSE)
     const current = Number(price.toFixed(2));
+    const rawPct = numeric(row.change_pct ?? row.change_percent, true);
+    const validPct = rawPct !== null && rawPct > -100 ? rawPct : null;
+    const explicitChange = numeric(row.change_abs ?? row.day_change ?? row.change);
     const explicitPrev = numeric(row.previous_close ?? row.prev_close ?? row.previous_price);
-    const previousPrice = explicitPrev !== null && explicitPrev > 0
-      ? Number(explicitPrev.toFixed(2))
-      : pct === 0
-      ? current
-      : Number((current / (1 + pct / 100)).toFixed(2));
+    const hasProviderChange =
+      (explicitPrev !== null && explicitPrev > 0) ||
+      explicitChange !== null ||
+      validPct !== null;
+
+    let previousPrice: number;
+    let dayChange: number;
+    let pct: number;
+
+    if (explicitPrev !== null && explicitPrev > 0) {
+      previousPrice = Number(explicitPrev.toFixed(2));
+      dayChange = explicitChange !== null
+        ? Number(explicitChange.toFixed(2))
+        : Number((current - previousPrice).toFixed(2));
+      pct = validPct !== null
+        ? validPct
+        : Number(((dayChange / previousPrice) * 100).toFixed(2));
+    } else if (explicitChange !== null) {
+      dayChange = Number(explicitChange.toFixed(2));
+      const derivedPrev = Number((current - dayChange).toFixed(2));
+      previousPrice = derivedPrev > 0 ? derivedPrev : current;
+      pct = validPct !== null
+        ? validPct
+        : previousPrice > 0
+        ? Number(((dayChange / previousPrice) * 100).toFixed(2))
+        : 0;
+    } else if (validPct !== null) {
+      pct = validPct;
+      previousPrice = pct === 0
+        ? current
+        : Number((current / (1 + pct / 100)).toFixed(2));
+      dayChange = Number((current - previousPrice).toFixed(2));
+    } else {
+      pct = 0;
+      previousPrice = current;
+      dayChange = 0;
+    }
 
     if (current <= 0 || !Number.isFinite(previousPrice) || previousPrice <= 0) {
       rejected++;
       continue;
     }
-
-    const explicitChange = numeric(row.change_abs ?? row.day_change);
-    const dayChange = explicitChange !== null
-      ? Number(explicitChange.toFixed(2))
-      : Number((current - previousPrice).toFixed(2));
 
     const rawVolume = numeric(row.volume);
     const volume = rawVolume !== null && rawVolume >= 0 ? Math.trunc(rawVolume) : 0;
@@ -377,6 +430,7 @@ export function parseMansaExchangeStocksResponse(
       dayHighRaw >= dayLowRaw;
 
     const rowProviderUpdatedAt =
+      providerTimestamp(row.scraped_at) ||
       providerTimestamp(row.updated_at) ||
       providerTimestamp(row.last_updated) ||
       providerTimestamp(row.timestamp) ||
@@ -415,6 +469,7 @@ export function parseMansaExchangeStocksResponse(
       asOfDate,
       providerUpdatedAt: rowProviderUpdatedAt,
       quoteSource: "mansa",
+      hasProviderChange,
     });
   }
 

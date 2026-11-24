@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  applyPriorCloseFallback,
   fetchMansaStockHistory,
   formatCanonicalStockSymbol,
   inferStockSector,
@@ -257,5 +258,85 @@ describe("Mansa API East African stocks parser & safeguards", () => {
     );
     expect(clamped.yearHigh).toBe(310); // includes live price
     expect(clamped.yearLow).toBe(280);
+  });
+
+  it("parses Mansa meta.updated_at, row.scraped_at, and exact row.change without rounding drift", () => {
+    const dsePayload = {
+      success: true,
+      meta: {
+        exchange: "DSE",
+        currency: "TZS",
+        updated_at: "2026-11-23T16:31:11.843+00:00",
+      },
+      data: [
+        {
+          ticker: "CRDB",
+          name: "CRDB Bank PLC",
+          price: 2790,
+          change: -10,
+          change_pct: -0.36,
+          volume: 283819,
+          scraped_at: "2026-11-23T16:31:11.843+00:00",
+        },
+        {
+          ticker: "NMB",
+          name: "NMB Bank PLC",
+          price: 5400,
+          change: 0,
+          change_pct: 0,
+          volume: 1000,
+        },
+      ],
+    };
+
+    const parsed = parseMansaExchangeStocksResponse(dsePayload, "DSE");
+    expect(parsed.diagnostics.provider_updated_at).toBe("2026-11-23T16:31:11.843Z");
+
+    const crdb = parsed.quotes.get("DSE-CRDB")!;
+    expect(crdb.providerUpdatedAt).toBe("2026-11-23T16:31:11.843Z");
+    expect(crdb.asOfDate).toBe("2026-11-23");
+    expect(crdb.price).toBe(2790);
+    expect(crdb.dayChange).toBe(-10);
+    expect(crdb.previousPrice).toBe(2800);
+    expect(crdb.dayChangePct).toBe(-0.36);
+    expect(crdb.hasProviderChange).toBe(true);
+
+    // Falls back to meta.updated_at when row.scraped_at is absent
+    const nmb = parsed.quotes.get("DSE-NMB")!;
+    expect(nmb.providerUpdatedAt).toBe("2026-11-23T16:31:11.843Z");
+    expect(nmb.hasProviderChange).toBe(true);
+  });
+
+  it("derives day_change and day_change_percent from prior close when Mansa USE returns null change fields", () => {
+    const usePayload = {
+      success: true,
+      meta: { exchange: "USE", updated_at: "2026-11-23T16:31:14.204+00:00" },
+      data: [
+        {
+          ticker: "EBL",
+          name: "Equity Group Holdings",
+          price: 3133.65,
+          change: null,
+          change_pct: null,
+          volume: 0,
+          scraped_at: "2026-11-23T16:31:14.204+00:00",
+        },
+      ],
+    };
+
+    const parsed = parseMansaExchangeStocksResponse(usePayload, "USE");
+    const ebl = parsed.quotes.get("USE-EBL")!;
+    expect(ebl.hasProviderChange).toBe(false);
+    expect(ebl.providerUpdatedAt).toBe("2026-11-23T16:31:14.204Z");
+    expect(ebl.asOfDate).toBe("2026-11-23");
+
+    const enriched = applyPriorCloseFallback(ebl, 3130.31);
+    expect(enriched.previousPrice).toBe(3130.31);
+    expect(enriched.dayChange).toBe(3.34);
+    expect(enriched.dayChangePct).toBe(0.11);
+
+    // Does not overwrite quotes that already had provider change
+    const unchanged = applyPriorCloseFallback({ ...ebl, hasProviderChange: true }, 3000);
+    expect(unchanged.dayChange).toBe(0);
   });
 });
