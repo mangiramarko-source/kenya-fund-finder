@@ -181,7 +181,7 @@ export default function MoversPosterCard({ config, onExcludeItem }: MoversPoster
   const bgStyle = isDark
     ? {
         background:
-          "linear-gradient(180deg, #0b2419 0%, #0a1d15 25%, #091510 50%, #090e0b 75%, #080908 100%)",
+          "linear-gradient(180deg, #133b29 0%, #112f22 25%, #0f231a 50%, #0e1713 75%, #0c100e 100%)",
       }
     : undefined;
   const muted = isDark ? "text-[#9fb0a8]" : "text-[#64748b]";

@@ -433,11 +433,11 @@ export async function renderMoversPosterToBlob(config: MoversPosterRenderConfig)
   // 1. Background gradient
   const grad = ctx.createLinearGradient(0, 0, 0, height);
   if (isDark) {
-    grad.addColorStop(0, "#0b2419");
-    grad.addColorStop(0.25, "#0a1d15");
-    grad.addColorStop(0.5, "#091510");
-    grad.addColorStop(0.75, "#090e0b");
-    grad.addColorStop(1, "#080908");
+    grad.addColorStop(0, "#133b29");
+    grad.addColorStop(0.25, "#112f22");
+    grad.addColorStop(0.5, "#0f231a");
+    grad.addColorStop(0.75, "#0e1713");
+    grad.addColorStop(1, "#0c100e");
   } else {
     grad.addColorStop(0, "#ffffff");
     grad.addColorStop(0.55, "#f8fafc");
