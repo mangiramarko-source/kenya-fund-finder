@@ -13,13 +13,10 @@ import {
   Coins,
 } from "lucide-react";
 import {
-  UniversalCompareProvider,
   useUniversalCompare,
   type CompareAssetCategory,
   type CompareItem,
 } from "@/hooks/useUniversalCompare";
-import UniversalCompareBar from "@/components/compare/UniversalCompareBar";
-import UniversalCompareModal from "@/components/compare/UniversalCompareModal";
 
 // ─── Formatters matching production ───
 const formatNumber = (n: number, decimals = 2) =>
@@ -205,8 +202,8 @@ const CATEGORIES: Array<{ key: CompareAssetCategory; label: string; count: numbe
   { key: "commodity", label: "Commodities", count: SAMPLE_COMMODITIES.length },
 ];
 
-// ─── Inner Showcase View ───
-const CompareDemoContent = () => {
+// ─── Showcase View ───
+const DevCompareDemoPage = () => {
   const [activeCategory, setActiveCategory] = useState<CompareAssetCategory>("fund");
   const [favourites, setFavourites] = useState<Set<string>>(new Set(["stock-scom", "fund-etica"]));
   const { add, remove, isSelected } = useUniversalCompare();
@@ -739,18 +736,8 @@ const CompareDemoContent = () => {
           </div>
         )}
       </div>
-
-      {/* Persistent Floating Compare Pill Bar & Modal */}
-      <UniversalCompareBar />
-      <UniversalCompareModal />
     </div>
   );
 };
 
-export default function DevCompareDemoPage() {
-  return (
-    <UniversalCompareProvider>
-      <CompareDemoContent />
-    </UniversalCompareProvider>
-  );
-}
+export default DevCompareDemoPage;

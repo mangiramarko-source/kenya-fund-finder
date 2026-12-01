@@ -11,22 +11,14 @@ vi.mock("@/hooks/use-mobile", () => ({
 const mockUniversalCompare = vi.hoisted(() => ({
   selected: [] as any[],
 }));
-const mockLegacyCompare = vi.hoisted(() => ({
-  selected: [] as any[],
-}));
 
 vi.mock("@/hooks/useUniversalCompare", () => ({
   useUniversalCompare: () => mockUniversalCompare,
 }));
 
-vi.mock("@/hooks/useCompare", () => ({
-  useCompare: () => mockLegacyCompare,
-}));
-
 describe("FloatingPageCalculator", () => {
   beforeEach(() => {
     mockUniversalCompare.selected = [];
-    mockLegacyCompare.selected = [];
   });
 
   it("renders the floating action button with the provided label", () => {
@@ -63,22 +55,6 @@ describe("FloatingPageCalculator", () => {
     );
 
     const button = screen.getByRole("button", { name: /Open Stocks & Dividend Calculator/i });
-    expect(button.className).toContain("hidden md:flex");
-  });
-
-  it("hides on mobile (hidden md:flex) when legacy compare has selected items", () => {
-    mockLegacyCompare.selected = [{ id: "fund-1", name: "CIC MMF" } as any];
-
-    render(
-      <FloatingPageCalculator
-        buttonLabel="MMF Calculator"
-        title="MMF Calculator"
-      >
-        <div>Content</div>
-      </FloatingPageCalculator>
-    );
-
-    const button = screen.getByRole("button", { name: /Open MMF Calculator/i });
     expect(button.className).toContain("hidden md:flex");
   });
 

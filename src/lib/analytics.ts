@@ -35,6 +35,8 @@ export type AnalyticsEventName =
   | "ai_lab_answer_feedback"
   | "ai_lab_route_completed"
   | "search_used"
+  | "compare_item_added"
+  | "compare_opened"
   | "cta_clicked";
 
 const FIRST_TOUCH_KEY = "kff_first_touch_utm";

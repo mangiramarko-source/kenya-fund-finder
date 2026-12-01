@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useCallback, type ReactNode } from "react";
 import { toast } from "sonner";
+import { trackEvent } from "@/lib/analytics";
 
 export type CompareAssetCategory = "fund" | "stock" | "currency" | "commodity" | "savings";
 
@@ -51,6 +52,7 @@ export const UniversalCompareProvider = ({ children }: { children: ReactNode }) 
           duration: 2800,
         });
         setCategory(item.category);
+        trackEvent("compare_item_added", { category: item.category, item_count: 1 });
         return [item];
       }
 
@@ -64,6 +66,7 @@ export const UniversalCompareProvider = ({ children }: { children: ReactNode }) 
       }
 
       setCategory(item.category);
+      trackEvent("compare_item_added", { category: item.category, item_count: prev.length + 1 });
       return [...prev, item];
     });
   }, []);
@@ -90,6 +93,16 @@ export const UniversalCompareProvider = ({ children }: { children: ReactNode }) 
     [selected]
   );
 
+  const setOpen = useCallback(
+    (open: boolean) => {
+      if (open && !isOpen) {
+        trackEvent("compare_opened", { category, item_count: selected.length });
+      }
+      setIsOpen(open);
+    },
+    [isOpen, category, selected.length]
+  );
+
   return (
     <UniversalCompareContext.Provider
       value={{
@@ -100,7 +113,7 @@ export const UniversalCompareProvider = ({ children }: { children: ReactNode }) 
         clear,
         isSelected,
         isOpen,
-        setIsOpen,
+        setIsOpen: setOpen,
       }}
     >
       {children}

@@ -3,7 +3,6 @@ import { Calculator, X } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { isAiLabEnabled } from "@/lib/featureFlags";
 import { useUniversalCompare } from "@/hooks/useUniversalCompare";
-import { useCompare } from "@/hooks/useCompare";
 import {
   Sheet,
   SheetContent,
@@ -40,9 +39,8 @@ export const FloatingPageCalculator = ({
   const [mounted, setMounted] = useState(false);
   const isMobile = useIsMobile();
   const universalCompare = useUniversalCompare();
-  const legacyCompare = useCompare();
 
-  const isComparing = (universalCompare?.selected?.length ?? 0) > 0 || (legacyCompare?.selected?.length ?? 0) > 0;
+  const isComparing = (universalCompare?.selected?.length ?? 0) > 0;
 
   useEffect(() => {
     setMounted(true);
