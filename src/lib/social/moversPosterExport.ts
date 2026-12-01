@@ -270,8 +270,8 @@ function drawItemCard(
   compact: boolean,
 ) {
   const fontFamily = `Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-  const cardBg = isDark ? "rgba(17, 25, 22, 0.90)" : "#f8fafc";
-  const cardBorder = isDark ? "rgba(255, 255, 255, 0.10)" : "#e2e8f0";
+  const cardBg = isDark ? "#000000" : "#f8fafc";
+  const cardBorder = isDark ? "rgba(255, 255, 255, 0.15)" : "#e2e8f0";
   const titleColor = isDark ? "#ffffff" : "#0f172a";
   const mutedColor = isDark ? "#9fb0a8" : "#64748b";
   const dividerColor = isDark ? "rgba(255,255,255,0.10)" : "rgba(15,23,42,0.08)";

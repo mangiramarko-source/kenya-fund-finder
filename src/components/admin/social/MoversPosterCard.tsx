@@ -88,7 +88,7 @@ function PreviewItemRow({
   compact: boolean;
   onExclude?: (id: string) => void;
 }) {
-  const cardBg = isDark ? "bg-[#111916]/90 border-white/10" : "bg-[#f8fafc] border-[#e2e8f0]";
+  const cardBg = isDark ? "bg-black border-white/15" : "bg-[#f8fafc] border-[#e2e8f0]";
   const titleColor = isDark ? "text-white" : "text-[#0f172a]";
   const subColor = isDark ? "text-[#9fb0a8]" : "text-[#64748b]";
   const dividerColor = isDark ? "border-white/10" : "border-[#e2e8f0]";
