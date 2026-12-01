@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FundFromDB, PublicStock, YieldSnapshot } from "@/lib/api";
+import { buildZipBlob } from "./moversPosterExport";
 import {
   buildInstagramCaption,
   getDefaultSlideHeadline,
@@ -196,5 +197,24 @@ describe("moversStudio", () => {
     expect(caption).toContain("1. EQTY — KES 46.80 (+6.36%)");
     expect(caption).toContain("@kenyafundfinder");
     expect(caption).toContain("#NSEKenya");
+  });
+
+  it("builds a valid uncompressed ZIP archive containing both carousel slides", async () => {
+    const zip = await buildZipBlob([
+      { name: "slide-1.png", blob: new Blob([new Uint8Array([137, 80, 78, 71])], { type: "image/png" }) },
+      { name: "slide-2.png", blob: new Blob([new Uint8Array([1, 2, 3, 4, 5])], { type: "image/png" }) },
+    ]);
+
+    const bytes = new Uint8Array(await zip.arrayBuffer());
+    const view = new DataView(bytes.buffer);
+    // Starts with PKZIP local file header signature 0x04034b50
+    expect(view.getUint32(0, true)).toBe(0x04034b50);
+    // Ends with End of Central Directory signature 0x06054b50
+    expect(view.getUint32(bytes.length - 22, true)).toBe(0x06054b50);
+    // Entry count in EOCD === 2
+    expect(view.getUint16(bytes.length - 12, true)).toBe(2);
+    const asText = new TextDecoder().decode(bytes);
+    expect(asText).toContain("slide-1.png");
+    expect(asText).toContain("slide-2.png");
   });
 });

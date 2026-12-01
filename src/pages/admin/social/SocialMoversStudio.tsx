@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Check,
@@ -40,8 +40,10 @@ import { stockCache, type StockExchangeCode, type StockHistoryPoint } from "@/li
 import { EAST_AFRICAN_MARKETS } from "@/lib/stockExchangeSelection";
 import MoversPosterCard from "@/components/admin/social/MoversPosterCard";
 import {
+  buildZipBlob,
+  preloadMoversLogos,
   renderMoversPosterToBlob,
-  triggerPngDownload,
+  triggerFileDownload,
   type MoversPosterRenderConfig,
 } from "@/lib/social/moversPosterExport";
 import {
@@ -202,6 +204,13 @@ export default function SocialMoversStudio() {
     count,
     excludedSet,
   ]);
+
+  useEffect(() => {
+    const urls = [...selection.gainers, ...selection.losers].map((item) => item.logoUrl);
+    if (urls.length > 0) {
+      preloadMoversLogos(urls);
+    }
+  }, [selection.gainers, selection.losers]);
 
   const defaultGainersHeadline = getDefaultSlideHeadline({
     assetType,
@@ -365,8 +374,8 @@ export default function SocialMoversStudio() {
       const blob = await renderMoversPosterToBlob(config);
       const prefix = assetType === "stocks" ? exchange.toLowerCase() : `mmf-${mmfCurrency.toLowerCase()}`;
       const filename = `kff-${prefix}-${key}-${aspectRatio.replace(":", "x")}-${slugDate()}.png`;
-      triggerPngDownload(blob, filename);
-      toast({ title: "PNG exported", description: `${filename} (${MOVERS_DIMENSIONS[aspectRatio].label} px)` });
+      triggerFileDownload(blob, filename);
+      toast({ title: "PNG downloaded", description: `${filename} (${MOVERS_DIMENSIONS[aspectRatio].label} px)` });
     } catch (err) {
       toast({
         title: "Export failed",
@@ -385,22 +394,27 @@ export default function SocialMoversStudio() {
       const dateStr = slugDate();
       const ratioStr = aspectRatio.replace(":", "x");
 
-      const gainersBlob = await renderMoversPosterToBlob(gainersConfig);
-      triggerPngDownload(gainersBlob, `kff-${prefix}-1-gainers-${ratioStr}-${dateStr}.png`);
+      const [gainersBlob, losersBlob] = await Promise.all([
+        renderMoversPosterToBlob(gainersConfig),
+        renderMoversPosterToBlob(losersConfig),
+      ]);
 
-      await new Promise((r) => window.setTimeout(r, 250));
+      const zipBlob = await buildZipBlob([
+        { name: `kff-${prefix}-1-gainers-${ratioStr}-${dateStr}.png`, blob: gainersBlob },
+        { name: `kff-${prefix}-2-losers-${ratioStr}-${dateStr}.png`, blob: losersBlob },
+      ]);
 
-      const losersBlob = await renderMoversPosterToBlob(losersConfig);
-      triggerPngDownload(losersBlob, `kff-${prefix}-2-losers-${ratioStr}-${dateStr}.png`);
+      const zipFilename = `kff-${prefix}-carousel-${ratioStr}-${dateStr}.zip`;
+      triggerFileDownload(zipBlob, zipFilename);
 
       toast({
-        title: "Exported 2 carousel PNGs",
-        description: `Both slides saved at ${MOVERS_DIMENSIONS[aspectRatio].label} px.`,
+        title: "Carousel ZIP downloaded",
+        description: `${zipFilename} contains both ${MOVERS_DIMENSIONS[aspectRatio].label} px PNG slides.`,
       });
     } catch (err) {
       toast({
         title: "Export failed",
-        description: err instanceof Error ? err.message : "Could not render PNGs",
+        description: err instanceof Error ? err.message : "Could not render carousel ZIP",
         variant: "destructive",
       });
     } finally {
@@ -453,7 +467,7 @@ export default function SocialMoversStudio() {
               ) : (
                 <Download className="h-3.5 w-3.5 mr-1.5" />
               )}
-              Download Both PNGs
+              Download Both (ZIP)
             </Button>
           ) : (
             <Button

@@ -57,6 +57,8 @@ function truncateText(ctx: CanvasRenderingContext2D, text: string, maxWidth: num
   return text.slice(0, Math.max(0, low)) + ellipsis;
 }
 
+const logoImageCache = new Map<string, Promise<HTMLImageElement | null>>();
+
 function loadElementFromSrc(
   src: string,
   useCrossOrigin: boolean,
@@ -81,9 +83,7 @@ function loadElementFromSrc(
   });
 }
 
-async function loadImageSafe(url: string | null | undefined, timeoutMs = 4000): Promise<HTMLImageElement | null> {
-  if (!url) return null;
-
+async function fetchAndDecodeImage(url: string, timeoutMs: number): Promise<HTMLImageElement | null> {
   // Fetch as a CORS blob first (with cache: "no-store") so an existing non-CORS
   // <img> cache entry from /funds or /stocks never causes a CORS mismatch on canvas export.
   if (/^https?:\/\//i.test(url)) {
@@ -116,6 +116,28 @@ async function loadImageSafe(url: string | null | undefined, timeoutMs = 4000): 
 
   // Same-origin local assets (/images/stocks/..., /apple-touch-icon.png)
   return loadElementFromSrc(url, false, timeoutMs);
+}
+
+function loadImageSafe(url: string | null | undefined, timeoutMs = 2000): Promise<HTMLImageElement | null> {
+  if (!url) return Promise.resolve(null);
+  const existing = logoImageCache.get(url);
+  if (existing) return existing;
+
+  const promise = fetchAndDecodeImage(url, timeoutMs).then((img) => {
+    // Don't cache transient failures so a retry can succeed later
+    if (!img) logoImageCache.delete(url);
+    return img;
+  });
+  logoImageCache.set(url, promise);
+  return promise;
+}
+
+/** Pre-warms the CORS-safe image cache so clicking Download stays inside the browser's user-gesture window. */
+export function preloadMoversLogos(urls: Array<string | null | undefined>) {
+  loadImageSafe("/apple-touch-icon.png?v=20261111");
+  urls.forEach((url) => {
+    if (url) loadImageSafe(url);
+  });
 }
 
 function drawCircularLogo(
@@ -581,19 +603,103 @@ export async function renderMoversPosterToBlob(config: MoversPosterRenderConfig)
 
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {
-      if (!blob) reject(new Error("Failed to export PNG blob"));
+      if (!blob || blob.size === 0) reject(new Error("Failed to export PNG blob"));
       else resolve(blob);
     }, "image/png");
   });
 }
 
-export function triggerPngDownload(blob: Blob, filename: string) {
+function crc32(bytes: Uint8Array): number {
+  let crc = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) {
+    crc ^= bytes[i];
+    for (let j = 0; j < 8; j++) {
+      crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
+    }
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+/** Builds a standard uncompressed (STORE) ZIP archive so multi-slide carousels download as 1 file without browser blocks. */
+export async function buildZipBlob(entries: Array<{ name: string; blob: Blob }>): Promise<Blob> {
+  const encoder = new TextEncoder();
+  const localParts: Uint8Array[] = [];
+  const centralParts: Uint8Array[] = [];
+  let offset = 0;
+
+  for (const entry of entries) {
+    const nameBytes = encoder.encode(entry.name);
+    const data = new Uint8Array(await entry.blob.arrayBuffer());
+    const checksum = crc32(data);
+
+    const localHeader = new Uint8Array(30 + nameBytes.length);
+    const lv = new DataView(localHeader.buffer);
+    lv.setUint32(0, 0x04034b50, true); // Local file header signature
+    lv.setUint16(4, 20, true); // Version needed
+    lv.setUint16(6, 0, true); // Flags
+    lv.setUint16(8, 0, true); // Compression: STORE
+    lv.setUint16(10, 0, true); // Mod time
+    lv.setUint16(12, 0, true); // Mod date
+    lv.setUint32(14, checksum, true);
+    lv.setUint32(18, data.length, true);
+    lv.setUint32(22, data.length, true);
+    lv.setUint16(26, nameBytes.length, true);
+    lv.setUint16(28, 0, true);
+    localHeader.set(nameBytes, 30);
+
+    localParts.push(localHeader, data);
+
+    const centralHeader = new Uint8Array(46 + nameBytes.length);
+    const cv = new DataView(centralHeader.buffer);
+    cv.setUint32(0, 0x02014b50, true); // Central directory header signature
+    cv.setUint16(4, 20, true); // Version made by
+    cv.setUint16(6, 20, true); // Version needed
+    cv.setUint16(8, 0, true);
+    cv.setUint16(10, 0, true); // STORE
+    cv.setUint16(12, 0, true);
+    cv.setUint16(14, 0, true);
+    cv.setUint32(16, checksum, true);
+    cv.setUint32(20, data.length, true);
+    cv.setUint32(24, data.length, true);
+    cv.setUint16(28, nameBytes.length, true);
+    cv.setUint16(30, 0, true);
+    cv.setUint16(32, 0, true);
+    cv.setUint16(34, 0, true);
+    cv.setUint16(36, 0, true);
+    cv.setUint32(38, 0, true);
+    cv.setUint32(42, offset, true);
+    centralHeader.set(nameBytes, 46);
+
+    centralParts.push(centralHeader);
+    offset += localHeader.length + data.length;
+  }
+
+  const centralSize = centralParts.reduce((sum, part) => sum + part.length, 0);
+  const eocd = new Uint8Array(22);
+  const ev = new DataView(eocd.buffer);
+  ev.setUint32(0, 0x06054b50, true); // End of central directory signature
+  ev.setUint16(4, 0, true);
+  ev.setUint16(6, 0, true);
+  ev.setUint16(8, entries.length, true);
+  ev.setUint16(10, entries.length, true);
+  ev.setUint32(12, centralSize, true);
+  ev.setUint32(16, offset, true);
+  ev.setUint16(20, 0, true);
+
+  return new Blob([...localParts, ...centralParts, eocd], { type: "application/zip" });
+}
+
+export function triggerFileDownload(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
   a.download = filename;
+  a.rel = "noopener";
+  a.style.display = "none";
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
+
+export const triggerPngDownload = triggerFileDownload;
