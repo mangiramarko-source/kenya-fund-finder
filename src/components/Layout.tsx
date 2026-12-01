@@ -132,7 +132,7 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
         {/* Global Mobile Legal & CMA Disclaimers Sheet */}
         <MobileLegalSheet />
 
-        {/* Mobile In-Page Asset Comparison Bar & Slide-Up Sheet */}
+        {/* In-Page Asset Comparison Bar & Slide-Up Sheet */}
         {!isAiLab && !isAuthPage && !isNewsArticle && (
           <>
             <UniversalCompareBar />

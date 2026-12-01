@@ -2,6 +2,7 @@ import { X, GitCompareArrows, Sparkles, Check, TrendingUp, TrendingDown, Minus }
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { useUniversalCompare, type CompareItem } from "@/hooks/useUniversalCompare";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 const getGridColsClass = (count: number) => {
   if (count === 2) return "grid-cols-2";
@@ -12,8 +13,10 @@ const getGridColsClass = (count: number) => {
 
 export const UniversalCompareModal = () => {
   const { selected, category, isOpen, setIsOpen, remove, clear } = useUniversalCompare();
+  const isMobile = useIsMobile();
 
-  if (!isOpen || selected.length === 0 || !category) return null;
+  // On desktop, CompareModal shows fund comparisons.
+  if (!isOpen || selected.length === 0 || !category || (category === "fund" && !isMobile)) return null;
 
   // ─── Metric Extractors per Category ───
   const renderFundMetrics = (items: CompareItem[]) => {

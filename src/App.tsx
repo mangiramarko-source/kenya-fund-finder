@@ -7,12 +7,12 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Navigate, Routes, Route, useLocation } from "react-router-dom";
 import { AuthProvider } from "@/hooks/useAuth";
-import { CompareProvider, useCompare } from "@/hooks/useCompare";
+import { useCompare } from "@/hooks/useCompare";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { UniversalCompareProvider } from "@/hooks/useUniversalCompare";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import Layout from "@/components/Layout";
 import { ScrollToTop } from "./components/ScrollToTop";
-import CompareBar from "./components/compare/CompareBar";
 import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/react";
 import AnalyticsTracker from "./components/AnalyticsTracker";
@@ -34,10 +34,12 @@ const CompareModal = lazyWithRetry(() => import("./components/compare/CompareMod
  * Only mounts and dynamically fetches the CompareModal bundle when the user has actually
  * opened the modal with 2 or more funds selected. This prevents unconditionally downloading
  * CompareModal on initial page load across the entire site.
+ * On mobile, UniversalCompareModal shows fund comparisons instead.
  */
 const CompareModalHost = () => {
   const { selected, isOpen } = useCompare();
-  if (!isOpen || selected.length < 2) return null;
+  const isMobile = useIsMobile();
+  if (!isOpen || selected.length < 2 || isMobile) return null;
   return (
     <Suspense fallback={null}>
       <CompareModal />
@@ -139,8 +141,7 @@ const App = () => (
         <AuthProvider>
           <PortfolioAccountSync />
           <PortfolioImportPrompt />
-          <CompareProvider>
-            <UniversalCompareProvider>
+          <UniversalCompareProvider>
               <Toaster />
               <Sonner />
               <BrowserRouter>
@@ -245,7 +246,6 @@ const App = () => (
                   </Routes>
                 </Suspense>
                 </Layout>
-                <CompareBar />
                 <ErrorBoundary fallback={null}>
                   <CompareModalHost />
                 </ErrorBoundary>
@@ -255,7 +255,6 @@ const App = () => (
               </NotificationProvider>
             </BrowserRouter>
           </UniversalCompareProvider>
-        </CompareProvider>
         </AuthProvider>
       </TooltipProvider>
     </QueryClientProvider>
