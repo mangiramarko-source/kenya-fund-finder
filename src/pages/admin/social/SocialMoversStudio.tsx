@@ -56,6 +56,7 @@ import {
   type MmfRankingMode,
   type MoversAspectRatio,
   type MoversAssetType,
+  type MoversCardStyle,
   type MoversLayoutMode,
   type MoversTheme,
 } from "@/lib/social/moversStudio";
@@ -114,7 +115,8 @@ export default function SocialMoversStudio() {
   const [layoutMode, setLayoutMode] = useState<MoversLayoutMode>("carousel");
   const [aspectRatio, setAspectRatio] = useState<MoversAspectRatio>("4:5");
   const [count, setCount] = useState<3 | 5>(5);
-  const [theme, setTheme] = useState<MoversTheme>("light");
+  const [theme, setTheme] = useState<MoversTheme>("dark");
+  const [cardStyle, setCardStyle] = useState<MoversCardStyle>("glass");
   const [showMeta, setShowMeta] = useState(true);
 
   const [dateLabel, setDateLabel] = useState<string>(() => formatDefaultDateLabel());
@@ -238,6 +240,7 @@ export default function SocialMoversStudio() {
     () => ({
       aspectRatio,
       theme,
+      cardStyle,
       slideKind: "gainers",
       headline: customGainersHeadline.trim() || defaultGainersHeadline,
       badgeText: assetType === "mmfs" && mmfRankingMode === "top_yields" ? "▲ TOP YIELDS" : "▲ GAINERS",
@@ -251,6 +254,7 @@ export default function SocialMoversStudio() {
     [
       aspectRatio,
       theme,
+      cardStyle,
       customGainersHeadline,
       defaultGainersHeadline,
       assetType,
@@ -266,6 +270,7 @@ export default function SocialMoversStudio() {
     () => ({
       aspectRatio,
       theme,
+      cardStyle,
       slideKind: "losers",
       headline: customLosersHeadline.trim() || defaultLosersHeadline,
       badgeText: assetType === "mmfs" && mmfRankingMode === "top_yields" ? "▼ LOWEST YIELDS" : "▼ LOSERS",
@@ -279,6 +284,7 @@ export default function SocialMoversStudio() {
     [
       aspectRatio,
       theme,
+      cardStyle,
       customLosersHeadline,
       defaultLosersHeadline,
       assetType,
@@ -294,6 +300,7 @@ export default function SocialMoversStudio() {
     () => ({
       aspectRatio,
       theme,
+      cardStyle,
       slideKind: "combined",
       headline: customCombinedHeadline.trim() || defaultCombinedHeadline,
       badgeText: assetType === "stocks" ? `${exchange} MOVERS` : `${mmfCurrency === "ALL" ? "KENYA" : mmfCurrency} MMFs`,
@@ -309,6 +316,7 @@ export default function SocialMoversStudio() {
     [
       aspectRatio,
       theme,
+      cardStyle,
       customCombinedHeadline,
       defaultCombinedHeadline,
       assetType,
@@ -656,6 +664,28 @@ export default function SocialMoversStudio() {
             >
               <Moon className="h-3.5 w-3.5" />
               Dark
+            </button>
+          </div>
+
+          {/* Card Style */}
+          <div className="inline-flex rounded-lg bg-muted p-0.5 border border-border">
+            <button
+              type="button"
+              onClick={() => setCardStyle("glass")}
+              className={`px-2.5 py-1.5 rounded-md text-xs font-semibold transition-all ${
+                cardStyle === "glass" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              Liquid Glass
+            </button>
+            <button
+              type="button"
+              onClick={() => setCardStyle("solid")}
+              className={`px-2.5 py-1.5 rounded-md text-xs font-semibold transition-all ${
+                cardStyle === "solid" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              Solid
             </button>
           </div>
 

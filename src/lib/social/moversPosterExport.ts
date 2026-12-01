@@ -1,6 +1,7 @@
 import {
   MOVERS_DIMENSIONS,
   type MoversAspectRatio,
+  type MoversCardStyle,
   type MoversItem,
   type MoversSlideKind,
   type MoversTheme,
@@ -9,6 +10,7 @@ import {
 export interface MoversPosterRenderConfig {
   aspectRatio: MoversAspectRatio;
   theme: MoversTheme;
+  cardStyle?: MoversCardStyle;
   slideKind: MoversSlideKind;
   headline: string;
   badgeText: string;
@@ -266,23 +268,62 @@ function drawItemCard(
   w: number,
   h: number,
   isDark: boolean,
+  isGlass: boolean,
   showMeta: boolean,
   compact: boolean,
 ) {
   const fontFamily = `Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-  const cardBg = isDark ? "#000000" : "#f8fafc";
-  const cardBorder = isDark ? "rgba(255, 255, 255, 0.15)" : "#e2e8f0";
   const titleColor = isDark ? "#ffffff" : "#0f172a";
-  const mutedColor = isDark ? "#9fb0a8" : "#64748b";
-  const dividerColor = isDark ? "rgba(255,255,255,0.10)" : "rgba(15,23,42,0.08)";
+  const mutedColor = isDark ? (isGlass ? "#b6c9bf" : "#9fb0a8") : "#64748b";
+  const dividerColor = isDark ? "rgba(255,255,255,0.12)" : "rgba(15,23,42,0.08)";
+  const radius = compact ? 28 : 36;
 
   ctx.save();
-  drawRoundedRect(ctx, x, y, w, h, compact ? 28 : 36);
-  ctx.fillStyle = cardBg;
+  if (isGlass) {
+    ctx.shadowColor = isDark ? "rgba(0, 0, 0, 0.45)" : "rgba(15, 23, 42, 0.08)";
+    ctx.shadowBlur = 28;
+    ctx.shadowOffsetY = 12;
+  }
+  drawRoundedRect(ctx, x, y, w, h, radius);
+  if (isGlass) {
+    const glassGrad = ctx.createLinearGradient(x, y, x + w * 0.4, y + h);
+    if (isDark) {
+      glassGrad.addColorStop(0, "rgba(255, 255, 255, 0.14)");
+      glassGrad.addColorStop(0.45, "rgba(255, 255, 255, 0.05)");
+      glassGrad.addColorStop(1, "rgba(0, 0, 0, 0.28)");
+    } else {
+      glassGrad.addColorStop(0, "rgba(255, 255, 255, 0.88)");
+      glassGrad.addColorStop(1, "rgba(248, 250, 252, 0.72)");
+    }
+    ctx.fillStyle = glassGrad;
+  } else {
+    ctx.fillStyle = isDark ? "#000000" : "#f8fafc";
+  }
   ctx.fill();
-  ctx.strokeStyle = cardBorder;
+  ctx.restore();
+
+  // Card border + specular top edge highlight for Liquid Glass
+  ctx.save();
+  drawRoundedRect(ctx, x, y, w, h, radius);
+  ctx.strokeStyle = isGlass
+    ? isDark
+      ? "rgba(255, 255, 255, 0.20)"
+      : "rgba(255, 255, 255, 0.90)"
+    : isDark
+      ? "rgba(255, 255, 255, 0.15)"
+      : "#e2e8f0";
   ctx.lineWidth = 2;
   ctx.stroke();
+
+  if (isGlass) {
+    ctx.clip();
+    ctx.beginPath();
+    ctx.moveTo(x + radius, y + 1.5);
+    ctx.lineTo(x + w - radius, y + 1.5);
+    ctx.strokeStyle = isDark ? "rgba(255, 255, 255, 0.34)" : "rgba(255, 255, 255, 0.95)";
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+  }
   ctx.restore();
 
   const padX = compact ? 28 : 34;
@@ -410,6 +451,7 @@ export async function renderMoversPosterToBlob(config: MoversPosterRenderConfig)
   }
 
   const isDark = config.theme === "dark";
+  const isGlass = (config.cardStyle ?? "glass") === "glass";
   const fontFamily = `Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
   const titleColor = isDark ? "#ffffff" : "#0f172a";
   const mutedColor = isDark ? "#9fb0a8" : "#64748b";
@@ -445,6 +487,20 @@ export async function renderMoversPosterToBlob(config: MoversPosterRenderConfig)
   }
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, width, height);
+
+  if (isDark && isGlass) {
+    const topGlow = ctx.createRadialGradient(width * 0.88, height * 0.12, 10, width * 0.88, height * 0.12, 340);
+    topGlow.addColorStop(0, "rgba(16, 185, 129, 0.28)");
+    topGlow.addColorStop(1, "rgba(16, 185, 129, 0)");
+    ctx.fillStyle = topGlow;
+    ctx.fillRect(0, 0, width, height);
+
+    const botGlow = ctx.createRadialGradient(width * 0.1, height * 0.82, 10, width * 0.1, height * 0.82, 380);
+    botGlow.addColorStop(0, "rgba(5, 150, 105, 0.22)");
+    botGlow.addColorStop(1, "rgba(5, 150, 105, 0)");
+    ctx.fillStyle = botGlow;
+    ctx.fillRect(0, 0, width, height);
+  }
 
   const padX = 60;
   const padTop = config.aspectRatio === "9:16" ? 96 : 56;
@@ -546,7 +602,7 @@ export async function renderMoversPosterToBlob(config: MoversPosterRenderConfig)
     curY += sectionHeaderH;
 
     gItems.forEach((it) => {
-      drawItemCard(ctx, it, logoMap.get(it.id) ?? null, padX, curY, contentW, cardH, isDark, config.showMeta, true);
+      drawItemCard(ctx, it, logoMap.get(it.id) ?? null, padX, curY, contentW, cardH, isDark, isGlass, config.showMeta, true);
       curY += cardH + cardGap;
     });
 
@@ -561,7 +617,7 @@ export async function renderMoversPosterToBlob(config: MoversPosterRenderConfig)
     curY += sectionHeaderH;
 
     lItems.forEach((it) => {
-      drawItemCard(ctx, it, logoMap.get(it.id) ?? null, padX, curY, contentW, cardH, isDark, config.showMeta, true);
+      drawItemCard(ctx, it, logoMap.get(it.id) ?? null, padX, curY, contentW, cardH, isDark, isGlass, config.showMeta, true);
       curY += cardH + cardGap;
     });
   } else {
@@ -582,7 +638,7 @@ export async function renderMoversPosterToBlob(config: MoversPosterRenderConfig)
       let curY = stageTop + Math.max(0, Math.floor((stageH - totalBlockH) / 2));
 
       items.forEach((it) => {
-        drawItemCard(ctx, it, logoMap.get(it.id) ?? null, padX, curY, contentW, cardH, isDark, config.showMeta, compact);
+        drawItemCard(ctx, it, logoMap.get(it.id) ?? null, padX, curY, contentW, cardH, isDark, isGlass, config.showMeta, compact);
         curY += cardH + gap;
       });
     }

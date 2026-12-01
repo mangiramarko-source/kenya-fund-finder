@@ -78,35 +78,57 @@ function ItemAvatar({ item, compact }: { item: MoversItem; compact: boolean }) {
 function PreviewItemRow({
   item,
   isDark,
+  isGlass,
   showMeta,
   compact,
   onExclude,
 }: {
   item: MoversItem;
   isDark: boolean;
+  isGlass: boolean;
   showMeta: boolean;
   compact: boolean;
   onExclude?: (id: string) => void;
 }) {
-  const cardBg = isDark ? "bg-black border-white/15" : "bg-[#f8fafc] border-[#e2e8f0]";
+  const cardBg = isDark
+    ? isGlass
+      ? "border-white/20 backdrop-blur-xl"
+      : "bg-black border-white/15"
+    : isGlass
+      ? "bg-white/70 border-white/85 backdrop-blur-xl"
+      : "bg-[#f8fafc] border-[#e2e8f0]";
+  const cardInlineStyle = isGlass
+    ? isDark
+      ? {
+          background:
+            "linear-gradient(155deg, rgba(255,255,255,0.13) 0%, rgba(255,255,255,0.05) 45%, rgba(0,0,0,0.28) 100%)",
+          boxShadow: "inset 0 1px 0 rgba(255,255,255,0.26), 0 10px 26px rgba(0,0,0,0.42)",
+        }
+      : {
+          boxShadow: "inset 0 1px 0 rgba(255,255,255,0.9), 0 8px 22px rgba(15,23,42,0.06)",
+        }
+    : undefined;
   const titleColor = isDark ? "text-white" : "text-[#0f172a]";
-  const subColor = isDark ? "text-[#9fb0a8]" : "text-[#64748b]";
-  const dividerColor = isDark ? "border-white/10" : "border-[#e2e8f0]";
+  const subColor = isDark ? (isGlass ? "text-[#b6c9bf]" : "text-[#9fb0a8]") : "text-[#64748b]";
+  const dividerColor = isDark ? "border-white/12" : "border-[#e2e8f0]";
   const badgeStyle = item.isFlat
     ? isDark
       ? "bg-slate-400/15 text-slate-300"
       : "bg-slate-500/10 text-slate-600"
     : item.isPositive
       ? isDark
-        ? "bg-emerald-500/15 text-emerald-400"
+        ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/25"
         : "bg-emerald-500/10 text-emerald-700"
       : isDark
-        ? "bg-red-500/15 text-red-400"
+        ? "bg-red-500/20 text-red-300 border border-red-400/25"
         : "bg-red-500/10 text-red-600";
   const arrow = item.isFlat ? "•" : item.isPositive ? "↗" : "↘";
 
   return (
-    <div className={`group relative border ${cardBg} shadow-sm ${compact ? "px-3 py-2 rounded-[14px]" : "px-3.5 py-3 rounded-[18px]"}`}>
+    <div
+      style={cardInlineStyle}
+      className={`group relative border ${cardBg} shadow-sm ${compact ? "px-3 py-2 rounded-[14px]" : "px-3.5 py-3 rounded-[18px]"}`}
+    >
       {onExclude && (
         <button
           type="button"
@@ -171,6 +193,7 @@ function PreviewItemRow({
 
 export default function MoversPosterCard({ config, onExcludeItem }: MoversPosterCardProps) {
   const isDark = config.theme === "dark";
+  const isGlass = (config.cardStyle ?? "glass") === "glass";
   const dims = MOVERS_DIMENSIONS[config.aspectRatio];
   const previewW = config.aspectRatio === "9:16" ? 360 : 420;
   const previewH = Math.round((previewW * dims.height) / dims.width);
@@ -204,10 +227,23 @@ export default function MoversPosterCard({ config, onExcludeItem }: MoversPoster
   return (
     <div
       style={{ width: previewW, minHeight: previewH, ...bgStyle }}
-      className={`${bg} border rounded-2xl shadow-lg p-5 flex flex-col justify-between select-none`}
+      className={`${bg} border rounded-2xl shadow-lg p-5 flex flex-col justify-between select-none relative overflow-hidden`}
     >
+      {isDark && isGlass && (
+        <>
+          <div
+            className="pointer-events-none absolute -top-14 -right-12 w-52 h-52 rounded-full opacity-35 blur-3xl"
+            style={{ background: "radial-gradient(circle, #10b981 0%, transparent 70%)" }}
+          />
+          <div
+            className="pointer-events-none absolute bottom-8 -left-14 w-60 h-60 rounded-full opacity-25 blur-3xl"
+            style={{ background: "radial-gradient(circle, #059669 0%, transparent 70%)" }}
+          />
+        </>
+      )}
+
       {/* Header */}
-      <div className="space-y-2.5">
+      <div className="space-y-2.5 relative z-10">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <img
@@ -237,7 +273,7 @@ export default function MoversPosterCard({ config, onExcludeItem }: MoversPoster
       </div>
 
       {/* Cards Body */}
-      <div className="my-3 flex-1 flex flex-col justify-center">
+      <div className="my-3 flex-1 flex flex-col justify-center relative z-10">
         {config.slideKind === "combined" ? (
           <div className="space-y-3">
             <div>
@@ -258,6 +294,7 @@ export default function MoversPosterCard({ config, onExcludeItem }: MoversPoster
                     key={item.id}
                     item={item}
                     isDark={isDark}
+                    isGlass={isGlass}
                     showMeta={config.showMeta}
                     compact
                     onExclude={onExcludeItem}
@@ -284,6 +321,7 @@ export default function MoversPosterCard({ config, onExcludeItem }: MoversPoster
                     key={item.id}
                     item={item}
                     isDark={isDark}
+                    isGlass={isGlass}
                     showMeta={config.showMeta}
                     compact
                     onExclude={onExcludeItem}
@@ -303,6 +341,7 @@ export default function MoversPosterCard({ config, onExcludeItem }: MoversPoster
                 key={item.id}
                 item={item}
                 isDark={isDark}
+                isGlass={isGlass}
                 showMeta={config.showMeta}
                 compact={compact}
                 onExclude={onExcludeItem}
@@ -313,7 +352,7 @@ export default function MoversPosterCard({ config, onExcludeItem }: MoversPoster
       </div>
 
       {/* Footer */}
-      <div className={`pt-2.5 border-t ${isDark ? "border-white/10" : "border-slate-200"} flex items-center justify-between text-[10px] ${muted}`}>
+      <div className={`pt-2.5 border-t ${isDark ? "border-white/10" : "border-slate-200"} flex items-center justify-between text-[10px] ${muted} relative z-10`}>
         <span className="font-semibold">{config.footerLeft}</span>
         <span>{config.footerRight}</span>
       </div>

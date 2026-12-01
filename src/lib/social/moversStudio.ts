@@ -9,6 +9,7 @@ export type MoversAssetType = "stocks" | "mmfs";
 export type MoversLayoutMode = "carousel" | "combined";
 export type MoversAspectRatio = "4:5" | "1:1" | "9:16";
 export type MoversTheme = "light" | "dark";
+export type MoversCardStyle = "glass" | "solid";
 export type MoversSlideKind = "gainers" | "losers" | "combined";
 export type MmfCurrencyFilter = "KES" | "USD" | "ALL";
 export type MmfRankingMode = "movers" | "top_yields";
