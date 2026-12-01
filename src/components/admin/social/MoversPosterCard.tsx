@@ -88,10 +88,10 @@ function PreviewItemRow({
   compact: boolean;
   onExclude?: (id: string) => void;
 }) {
-  const cardBg = isDark ? "bg-[#111827] border-[#1f2937]" : "bg-[#f8fafc] border-[#e2e8f0]";
+  const cardBg = isDark ? "bg-[#111916]/90 border-white/10" : "bg-[#f8fafc] border-[#e2e8f0]";
   const titleColor = isDark ? "text-white" : "text-[#0f172a]";
-  const subColor = isDark ? "text-[#94a3b8]" : "text-[#64748b]";
-  const dividerColor = isDark ? "border-[#1f2937]" : "border-[#e2e8f0]";
+  const subColor = isDark ? "text-[#9fb0a8]" : "text-[#64748b]";
+  const dividerColor = isDark ? "border-white/10" : "border-[#e2e8f0]";
   const badgeStyle = item.isFlat
     ? isDark
       ? "bg-slate-400/15 text-slate-300"
@@ -176,24 +176,34 @@ export default function MoversPosterCard({ config, onExcludeItem }: MoversPoster
   const previewH = Math.round((previewW * dims.height) / dims.width);
 
   const bg = isDark
-    ? "bg-gradient-to-b from-[#0b1220] via-[#090d16] to-[#0b1220] text-white border-[#1e293b]"
+    ? "text-white border-emerald-400/20"
     : "bg-gradient-to-b from-[#ffffff] via-[#f8fafc] to-[#f1f5f9] text-[#0f172a] border-[#e2e8f0]";
-  const muted = isDark ? "text-[#94a3b8]" : "text-[#64748b]";
+  const bgStyle = isDark
+    ? {
+        background:
+          "linear-gradient(180deg, #0b2419 0%, #0a1d15 25%, #091510 50%, #090e0b 75%, #080908 100%)",
+      }
+    : undefined;
+  const muted = isDark ? "text-[#9fb0a8]" : "text-[#64748b]";
 
   const badgeStyle =
     config.slideKind === "gainers"
-      ? "bg-emerald-500/15 text-emerald-500 border-emerald-500/30"
+      ? isDark
+        ? "bg-[#07150e]/90 text-emerald-300 border-emerald-400/60 shadow-sm"
+        : "bg-emerald-500/15 text-emerald-700 border-emerald-500/30"
       : config.slideKind === "losers"
-        ? "bg-red-500/15 text-red-500 border-red-500/30"
+        ? isDark
+          ? "bg-[#22090b]/90 text-red-300 border-red-400/60 shadow-sm"
+          : "bg-red-500/15 text-red-600 border-red-500/30"
         : isDark
-          ? "bg-white/10 text-slate-200 border-white/15"
+          ? "bg-black/40 text-emerald-100 border-white/15"
           : "bg-slate-900/5 text-slate-700 border-slate-900/10";
 
   const compact = config.slideKind === "combined" || (config.aspectRatio === "1:1" && config.items.length >= 5);
 
   return (
     <div
-      style={{ width: previewW, minHeight: previewH }}
+      style={{ width: previewW, minHeight: previewH, ...bgStyle }}
       className={`${bg} border rounded-2xl shadow-lg p-5 flex flex-col justify-between select-none`}
     >
       {/* Header */}
@@ -201,9 +211,9 @@ export default function MoversPosterCard({ config, onExcludeItem }: MoversPoster
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <img
-              src="/apple-touch-icon.png?v=20261111"
+              src="/icon-512.png?v=20261111"
               alt="KenyaFundFinder"
-              className="w-7 h-7 rounded-lg object-cover border border-emerald-500/30"
+              className="w-7 h-7 rounded-lg object-cover border border-emerald-500/30 bg-white"
             />
             <div>
               <div className="text-xs font-extrabold tracking-tight leading-none">KenyaFundFinder</div>
@@ -232,7 +242,15 @@ export default function MoversPosterCard({ config, onExcludeItem }: MoversPoster
           <div className="space-y-3">
             <div>
               <div className="flex items-center justify-between mb-1 px-0.5">
-                <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-500">▲ Top Gainers</span>
+                <span
+                  className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider ${
+                    isDark
+                      ? "bg-[#07150e]/90 text-emerald-300 border border-emerald-400/50"
+                      : "text-emerald-600"
+                  }`}
+                >
+                  ▲ Top Gainers
+                </span>
               </div>
               <div className="space-y-1.5">
                 {(config.gainersItems || []).slice(0, 3).map((item) => (
@@ -250,7 +268,15 @@ export default function MoversPosterCard({ config, onExcludeItem }: MoversPoster
 
             <div>
               <div className="flex items-center justify-between mb-1 px-0.5">
-                <span className="text-[10px] font-extrabold uppercase tracking-wider text-red-500">▼ Top Losers</span>
+                <span
+                  className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider ${
+                    isDark
+                      ? "bg-[#22090b]/90 text-red-300 border border-red-400/50"
+                      : "text-red-600"
+                  }`}
+                >
+                  ▼ Top Losers
+                </span>
               </div>
               <div className="space-y-1.5">
                 {(config.losersItems || []).slice(0, 3).map((item) => (

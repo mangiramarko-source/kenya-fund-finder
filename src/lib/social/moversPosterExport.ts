@@ -132,9 +132,11 @@ function loadImageSafe(url: string | null | undefined, timeoutMs = 2000): Promis
   return promise;
 }
 
+const BRAND_LOGO_URL = "/icon-512.png?v=20261111";
+
 /** Pre-warms the CORS-safe image cache so clicking Download stays inside the browser's user-gesture window. */
 export function preloadMoversLogos(urls: Array<string | null | undefined>) {
-  loadImageSafe("/apple-touch-icon.png?v=20261111");
+  loadImageSafe(BRAND_LOGO_URL);
   urls.forEach((url) => {
     if (url) loadImageSafe(url);
   });
@@ -268,11 +270,11 @@ function drawItemCard(
   compact: boolean,
 ) {
   const fontFamily = `Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-  const cardBg = isDark ? "#111827" : "#f8fafc";
-  const cardBorder = isDark ? "#1f2937" : "#e2e8f0";
+  const cardBg = isDark ? "rgba(17, 25, 22, 0.90)" : "#f8fafc";
+  const cardBorder = isDark ? "rgba(255, 255, 255, 0.10)" : "#e2e8f0";
   const titleColor = isDark ? "#ffffff" : "#0f172a";
-  const mutedColor = isDark ? "#94a3b8" : "#64748b";
-  const dividerColor = isDark ? "rgba(255,255,255,0.08)" : "rgba(15,23,42,0.08)";
+  const mutedColor = isDark ? "#9fb0a8" : "#64748b";
+  const dividerColor = isDark ? "rgba(255,255,255,0.10)" : "rgba(15,23,42,0.08)";
 
   ctx.save();
   drawRoundedRect(ctx, x, y, w, h, compact ? 28 : 36);
@@ -410,7 +412,7 @@ export async function renderMoversPosterToBlob(config: MoversPosterRenderConfig)
   const isDark = config.theme === "dark";
   const fontFamily = `Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
   const titleColor = isDark ? "#ffffff" : "#0f172a";
-  const mutedColor = isDark ? "#94a3b8" : "#64748b";
+  const mutedColor = isDark ? "#9fb0a8" : "#64748b";
 
   // Preload brand icon + item logos concurrently (CORS-safe)
   const allItems =
@@ -419,7 +421,7 @@ export async function renderMoversPosterToBlob(config: MoversPosterRenderConfig)
       : config.items;
 
   const [brandImg, ...loadedLogos] = await Promise.all([
-    loadImageSafe("/apple-touch-icon.png?v=20261111"),
+    loadImageSafe(BRAND_LOGO_URL).then((img) => img ?? loadImageSafe("/apple-touch-icon.png?v=20261111")),
     ...allItems.map((it) => loadImageSafe(it.logoUrl)),
   ]);
 
@@ -431,9 +433,11 @@ export async function renderMoversPosterToBlob(config: MoversPosterRenderConfig)
   // 1. Background gradient
   const grad = ctx.createLinearGradient(0, 0, 0, height);
   if (isDark) {
-    grad.addColorStop(0, "#0b1220");
-    grad.addColorStop(0.5, "#090d16");
-    grad.addColorStop(1, "#0b1220");
+    grad.addColorStop(0, "#0b2419");
+    grad.addColorStop(0.25, "#0a1d15");
+    grad.addColorStop(0.5, "#091510");
+    grad.addColorStop(0.75, "#090e0b");
+    grad.addColorStop(1, "#080908");
   } else {
     grad.addColorStop(0, "#ffffff");
     grad.addColorStop(0.55, "#f8fafc");
@@ -471,14 +475,14 @@ export async function renderMoversPosterToBlob(config: MoversPosterRenderConfig)
   ctx.save();
   drawRoundedRect(ctx, badgeX, badgeY, badgeW, badgeH, badgeH / 2);
   if (config.slideKind === "gainers") {
-    ctx.fillStyle = "rgba(16,185,129,0.16)";
-    ctx.strokeStyle = "rgba(16,185,129,0.35)";
+    ctx.fillStyle = isDark ? "rgba(7, 21, 14, 0.92)" : "rgba(16,185,129,0.14)";
+    ctx.strokeStyle = isDark ? "rgba(52, 211, 153, 0.65)" : "rgba(16,185,129,0.35)";
   } else if (config.slideKind === "losers") {
-    ctx.fillStyle = "rgba(239,68,68,0.16)";
-    ctx.strokeStyle = "rgba(239,68,68,0.35)";
+    ctx.fillStyle = isDark ? "rgba(34, 9, 11, 0.92)" : "rgba(239,68,68,0.14)";
+    ctx.strokeStyle = isDark ? "rgba(248, 113, 113, 0.65)" : "rgba(239,68,68,0.35)";
   } else {
-    ctx.fillStyle = isDark ? "rgba(255,255,255,0.08)" : "rgba(15,23,42,0.06)";
-    ctx.strokeStyle = isDark ? "rgba(255,255,255,0.14)" : "rgba(15,23,42,0.12)";
+    ctx.fillStyle = isDark ? "rgba(0, 0, 0, 0.40)" : "rgba(15,23,42,0.06)";
+    ctx.strokeStyle = isDark ? "rgba(255,255,255,0.16)" : "rgba(15,23,42,0.12)";
   }
   ctx.fill();
   ctx.lineWidth = 2;
@@ -486,11 +490,15 @@ export async function renderMoversPosterToBlob(config: MoversPosterRenderConfig)
 
   ctx.fillStyle =
     config.slideKind === "gainers"
-      ? "#10b981"
+      ? isDark
+        ? "#6ee7b7"
+        : "#047857"
       : config.slideKind === "losers"
-        ? "#ef4444"
+        ? isDark
+          ? "#fca5a5"
+          : "#dc2626"
         : isDark
-          ? "#e2e8f0"
+          ? "#d1fae5"
           : "#334155";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
@@ -531,7 +539,7 @@ export async function renderMoversPosterToBlob(config: MoversPosterRenderConfig)
     let curY = stageTop;
     // Gainers section
     ctx.font = `800 22px ${fontFamily}`;
-    ctx.fillStyle = "#10b981";
+    ctx.fillStyle = isDark ? "#6ee7b7" : "#059669";
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
     ctx.fillText("▲ TOP GAINERS", padX + 4, curY + 14);
@@ -546,7 +554,7 @@ export async function renderMoversPosterToBlob(config: MoversPosterRenderConfig)
 
     // Losers section
     ctx.font = `800 22px ${fontFamily}`;
-    ctx.fillStyle = "#ef4444";
+    ctx.fillStyle = isDark ? "#fca5a5" : "#dc2626";
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
     ctx.fillText("▼ TOP LOSERS", padX + 4, curY + 14);
